@@ -1,79 +1,85 @@
-using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using TMPro;
 using System.Collections;
 
 public class BlueSlime : MonoBehaviour
 {
-    public Animator animController;
-
-    public TextMeshProUGUI statusText;
-
     public int health = 100;
-    public TextMeshProUGUI healthText;
+    public float attackInterval = 2.5f;
 
+    public Animator animController;
+    public TextMeshProUGUI healthText;
     public Image healthBar;
 
-    public GameObject hitEffect;
+    public GameObject projectilePrefab;
+    public Transform firePoint;
 
-    public GameObject heavyHitEffect;
+    private bool isDead = false;
 
     void Start()
     {
-        healthText.text = "Enemy Health: " + health;
-        healthBar.fillAmount = (float)health / 100;
+        UpdateHealthUI();
+        StartCoroutine(AttackRoutine());
     }
 
-    void Update()
+    IEnumerator AttackRoutine()
     {
-        if (Keyboard.current.xKey.wasPressedThisFrame)
+        while (!isDead)
         {
-            GetHurt();
+            yield return new WaitForSeconds(attackInterval);
+
+            if (isDead)
+                yield break;
+
+            animController.SetTrigger("Hit");
+
+            yield return new WaitForSeconds(0.5f);
+
+            if (isDead)
+                yield break;
+
+            Instantiate(
+                projectilePrefab,
+                firePoint.position,
+                Quaternion.identity
+            );
         }
-
-        if (Keyboard.current.zKey.wasPressedThisFrame)
-        {
-            GetHeavyHurt();
-        }
     }
 
-    public void GetHurt()
+    public void TakeDamage(int amount)
     {
-        animController.SetTrigger("Hurt");
-        Instantiate(hitEffect, transform.position, Quaternion.identity);
-        StartCoroutine(TakeDamage(10, 1f));
-    }
+        if (isDead)
+            return;
 
-    public void GetHeavyHurt()
-    {
-        animController.SetTrigger("HeavyHurt");
-        Instantiate(heavyHitEffect, transform.position, Quaternion.identity);
-        StartCoroutine(TakeDamage(30, 2f));
-    }
+        health -= amount;
+        health = Mathf.Max(health, 0);
 
-    IEnumerator TakeDamage(int damage, float delay)
-    {
-        yield return new WaitForSeconds(delay);
-
-        health -= damage;
-        healthText.text = "Enemy Health: " + health;
-        healthBar.fillAmount = (float)health / 100;
+        UpdateHealthUI();
 
         if (health <= 0)
         {
-            GameOver();
+            Die();
+        }
+        else
+        {
+            animController.SetTrigger("Hurt");
         }
     }
 
-    void GameOver()
+    void UpdateHealthUI()
     {
-        animController.SetBool("Death", true);
-        statusText.text = "Blue Slime Fainted!\nEvil Wizard gained 30 exp.\nYOU WIN!";
+        if (healthText != null)
+            healthText.text = "Enemy Health: " + health;
+
+        if (healthBar != null)
+            healthBar.fillAmount = health / 100f;
     }
 
-    public void DestroySlime()
+    void Die()
     {
-        Destroy(gameObject);
+        isDead = true;
+        animController.SetBool("Death", true);
+        StopAllCoroutines();
     }
 }
